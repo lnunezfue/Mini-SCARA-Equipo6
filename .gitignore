@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+*.tmp
+__pycache__/
+*.pyc
+# Videos pesados: subirlos a YouTube/Drive y poner el enlace en video/LEEME.md
+video/*.mp4
+video/*.mov

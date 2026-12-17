@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>
+<title>Panel Mini SCARA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Concepto: tablero de instrumentos de una sala de control. Fondo violeta profundo con retícula suave,
+   vista polar del brazo como instrumento central, medidores tipo dial por articulación, tres colores de dato (J1 violeta, J2 dorado, Z turquesa). */
+:root{
+  --bg:#EEECF6; --glow:#7B63B833; --surface:#FFFFFF; --surface-b:#F9F8FD; --surface2:#EFEDF8; --line:#D8D4EA; --fg:#1B1830; --muted:#615D7D;
+  --j1:#5E4A8E; --j2:#9C7A1E; --z:#008A9E; --ok:#1F7A4D; --warn:#A8520A; --bad:#B3261E;
+  --zone:#5E4A8E0D; --zone2:#5E4A8E2B; --zoneline:#5E4A8E77; --grid:#1B183021; --vb1:#FBFAFF; --vb2:#E4E0F2; --shadow:0 1px 2px #1B18301a,0 8px 24px #1B183010;
+  --font-d:"Space Grotesk",system-ui,sans-serif; --font-b:"Inter",system-ui,sans-serif; --font-m:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0C0A17; --glow:#6F55C333; --surface:#191630; --surface-b:#141127; --surface2:#231F3E; --line:#322D55; --fg:#EFEDFA; --muted:#A6A1C4;
+  --j1:#8F7AC8; --j2:#BE932A; --z:#2A9DAE; --ok:#4CC38A; --warn:#E0A23B; --bad:#F0716A;
+  --zone:#8F7AC810; --zone2:#8F7AC82E; --zoneline:#8F7AC88A; --grid:#FFFFFF1c; --vb1:#17132E; --vb2:#0A0815; --shadow:0 1px 2px #0006,0 10px 30px #0005; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C0A17; --glow:#6F55C333; --surface:#191630; --surface-b:#141127; --surface2:#231F3E; --line:#322D55; --fg:#EFEDFA; --muted:#A6A1C4;
+  --j1:#8F7AC8; --j2:#BE932A; --z:#2A9DAE; --ok:#4CC38A; --warn:#E0A23B; --bad:#F0716A;
+  --zone:#8F7AC810; --zone2:#8F7AC82E; --zoneline:#8F7AC88A; --grid:#FFFFFF1c; --vb1:#17132E; --vb2:#0A0815; --shadow:0 1px 2px #0006,0 10px 30px #0005; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);font:14px/1.5 var(--font-b);background-color:var(--bg);
+  background-image:radial-gradient(900px 420px at 12% -8%,var(--glow),transparent 70%),radial-gradient(700px 380px at 100% 0%,var(--glow),transparent 70%);background-repeat:no-repeat;
+  padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:20px 32px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+/* cabecera */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
+.logo{width:46px;height:46px;flex:none;border-radius:13px;background:linear-gradient(145deg,var(--j1),color-mix(in srgb,var(--j1) 55%,var(--z)));display:grid;place-items:center;box-shadow:0 6px 18px var(--glow)}
+.logo svg{width:28px;height:28px}
+h1{font:700 26px/1.05 var(--font-d);margin:0;letter-spacing:-.02em}
+h1 small{display:block;font:400 12.5px/1.4 var(--font-b);color:var(--muted);margin-top:5px;letter-spacing:0}
+.right{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;justify-content:flex-end}
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:500;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 80%,transparent);backdrop-filter:blur(6px)}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.pill.sim{border-color:color-mix(in srgb,var(--warn) 60%,var(--line));color:var(--warn)} .pill.sim i{background:var(--warn)}
+.pill.run{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 60%,var(--line))} .pill.run i{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.pill.pause i{background:var(--warn)} .pill.done i{background:var(--j1)}
+.pill.live{border-color:color-mix(in srgb,var(--ok) 60%,var(--line));color:var(--ok)} .pill.live i{background:var(--ok)}
+.pill.warn{border-color:var(--warn);color:var(--warn)} .pill.warn i{background:var(--warn)}
+.hbtns{display:flex;flex-wrap:wrap;gap:8px}
+/* indicadores */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+@media (max-width:700px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis .kpi:first-child{grid-column:1/-1}}
+.kpi{position:relative;background:linear-gradient(180deg,var(--surface),var(--surface-b));border:1px solid var(--line);border-radius:14px;padding:13px 16px 14px;box-shadow:var(--shadow);overflow:hidden;min-width:0}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--j1))}
+.kpi span{display:block;font:500 10.5px/1 var(--font-b);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.kpi b{display:block;font:500 28px/1.1 var(--font-m);margin-top:9px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kpi small{display:block;font-size:11.5px;color:var(--muted);margin-top:4px}
+.pips{display:flex;gap:6px;margin-top:11px}
+.pips i{flex:1;height:8px;border-radius:4px;background:var(--surface2);border:1px solid var(--line)}
+.pips i.on{background:var(--j2);border-color:var(--j2)}
+/* estructura */
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}.grid>.stack:nth-child(2){order:-1}}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:linear-gradient(180deg,var(--surface),var(--surface-b));border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);min-width:0}
+h2{display:flex;align-items:center;gap:10px;font:600 11px/1 var(--font-b);letter-spacing:.11em;text-transform:uppercase;color:var(--muted);margin:0 0 14px}
+h2::before{content:"";width:14px;height:2px;border-radius:2px;background:var(--j1)}
+h2::after{content:"";flex:1;height:1px;background:var(--line)}
+.duo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:16px;align-items:start}
+@media (max-width:980px){.duo{grid-template-columns:minmax(0,1fr)}}
+/* vista polar */
+.viewbox{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+#view{width:100%;height:auto;max-height:600px;display:block;background:radial-gradient(circle at 12% 50%,var(--vb1),var(--vb2))}
+.hud{position:absolute;left:10px;bottom:10px;font:500 11.5px/1.55 var(--font-m);background:color-mix(in srgb,var(--surface) 86%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:10px;padding:8px 11px;pointer-events:none}
+.hud em{font-style:normal;color:var(--muted)}
+.viewlegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:12px}
+.viewlegend span{display:inline-flex;align-items:center;gap:7px}
+.viewlegend b{display:inline-block;width:12px;height:12px;border-radius:3px}
+/* narración */
+.narr{background:linear-gradient(135deg,color-mix(in srgb,var(--j1) 18%,var(--surface)),var(--surface-b) 70%);border-color:color-mix(in srgb,var(--j1) 45%,var(--line))}
+#narrT{font:500 18px/1.42 var(--font-d);margin:0;text-wrap:pretty}
+#narrS{font:12px/1.5 var(--font-m);color:var(--muted);margin:10px 0 0;padding-top:10px;border-top:1px dashed var(--line)}
+/* controles */
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 13px/1 var(--font-b);border:1px solid var(--line);background:var(--surface2);color:var(--fg);padding:10px 14px;border-radius:10px;cursor:pointer;min-height:40px;transition:border-color .15s,transform .05s,background .15s}
+button:hover:not(:disabled){border-color:var(--j1)} button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--j1);outline-offset:2px}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--j1) 92%,#fff),var(--j1));border-color:var(--j1);color:#fff;font-weight:600;box-shadow:0 4px 14px var(--glow)}
+:root[data-theme="dark"] button.primary{color:#0C0A17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.primary{color:#0C0A17}}
+.hbtns button{min-height:34px;padding:7px 13px;font-size:12.5px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:14px}
+label{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
+select{font:500 13px var(--font-b);background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px}
+input[type=range]{accent-color:var(--j1);width:100%;min-width:0}
+.sw{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--fg);cursor:pointer}
+.sw input{accent-color:var(--j1);width:16px;height:16px}
+.gains{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;margin-top:14px}
+.gains div{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.gains label{justify-content:space-between}
+.gains output,.manual output{font:500 12.5px var(--font-m);color:var(--fg)}
+.hint{font-size:12px;color:var(--muted);margin:12px 0 0}
+.manual{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.manual div{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.manual label{justify-content:space-between}
+.ik{font:500 12.5px var(--font-m);margin:10px 0 0;min-height:18px}
+.ik.bad{color:var(--bad)}
+/* telemetría */
+.tele{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.tele{grid-template-columns:minmax(0,1fr)}}
+.ax{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--surface-b);min-width:0;position:relative;overflow:hidden}
+.ax::after{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--c)}
+.ax header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ax h3{margin:0;font:600 15px var(--font-d);display:flex;align-items:center;gap:9px}
+.ax h3 i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.tag{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.dialwrap{position:relative;margin:6px auto 0;max-width:230px}
+.dial{width:100%;height:auto;display:block;overflow:visible}
+.dial .tr{fill:none;stroke:var(--surface2);stroke-width:10;stroke-linecap:round}
+.dial .tk{stroke:var(--muted);stroke-width:1;opacity:.55}
+.dial .tx{fill:var(--muted);font:9px var(--font-m)}
+.dial .va{fill:none;stroke-width:10;stroke-linecap:round;opacity:.9}
+.dial .nd{stroke:var(--fg);stroke-width:2.4;stroke-linecap:round}
+.dial .rf{fill:var(--fg);opacity:.75}
+.dial .hub{fill:var(--surface);stroke:var(--fg);stroke-width:2}
+.dialnum{position:absolute;left:0;right:0;bottom:-2px;text-align:center}
+.big{font:500 26px/1.1 var(--font-m);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.big span{font-size:12px;color:var(--muted);letter-spacing:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px;margin:14px 0 0;font-variant-numeric:tabular-nums}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--font-m);text-align:right}
+.badge{display:inline-block;font:500 11px var(--font-b);padding:3px 9px;border-radius:99px;background:var(--surface2);color:var(--muted);margin-top:12px}
+.badge.sat{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.badge.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.elev{width:100%;height:auto;display:block;overflow:visible}
+.elev .tr{fill:var(--surface2)} .elev .fl{fill:var(--z);opacity:.28} .elev .car{fill:var(--z)} .elev .tg{stroke:var(--fg);stroke-width:1.6;stroke-dasharray:3 3;opacity:.7}
+.elev .tx{fill:var(--muted);font:9px var(--font-m)}
+/* pasos */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+@media (max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps li{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;font-size:12.5px;border:1px solid transparent;color:var(--muted)}
+.steps li b{font:600 11px var(--font-m);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--surface2);flex:none;border:1px solid var(--line)}
+.steps li.on{background:color-mix(in srgb,var(--j1) 16%,var(--surface));border-color:var(--j1);color:var(--fg);font-weight:500}
+.steps li.on b{background:var(--j1);color:#fff;border-color:var(--j1)}
+:root[data-theme="dark"] .steps li.on b{color:#0C0A17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .steps li.on b{color:#0C0A17}}
+.steps li.past{color:var(--fg)} .steps li.past b{background:var(--ok);color:#fff;border-color:var(--ok)}
+:root[data-theme="dark"] .steps li.past b{color:#0C0A17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .steps li.past b{color:#0C0A17}}
+.prog{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+@media (max-width:520px){.prog{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cube{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;background:var(--surface-b);min-width:0}
+.cube b{display:block;font:600 13px var(--font-d)} .cube span{color:var(--muted)}
+.cube.act{border-color:var(--j1);background:color-mix(in srgb,var(--j1) 14%,var(--surface))} .cube.fin{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--surface))}
+.note{font-size:12px;color:var(--muted);line-height:1.6;margin:14px 0 0}
+/* anatomía */
+.anat{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.anat h3{margin:0 0 4px;font:600 14px var(--font-d)}
+.ab{display:grid;grid-template-columns:22px minmax(0,1fr) 74px;align-items:center;gap:8px;margin:8px 0;font-size:12px}
+.ab .tr{position:relative;height:10px;background:var(--surface2);border-radius:5px}
+.ab .tr::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted);opacity:.6}
+.ab .fl{position:absolute;top:0;bottom:0;border-radius:5px}
+.ab output{font:12px var(--font-m);text-align:right;font-variant-numeric:tabular-nums}
+.ab b{font:600 12px var(--font-m)}
+/* gráficas */
+.charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:1000px){.charts{grid-template-columns:minmax(0,1fr)}}
+canvas{width:100%;height:200px;display:block}
+.lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg i{display:inline-block;width:16px;height:0;border-top:2.5px solid}
+.lg i.d{border-top-style:dashed}
+.bottom{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (max-width:980px){.bottom{grid-template-columns:minmax(0,1fr)}}
+#log{font:12px/1.6 var(--font-m);height:250px;overflow:auto;background:var(--vb2);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;white-space:pre-wrap;word-break:break-word;color:var(--fg)}
+#log .t{color:var(--muted)} #log .w{color:var(--warn)} #log .k{color:var(--ok)}
+.term{display:flex;gap:8px;margin-top:10px}
+.term input{flex:1;min-width:0;font:13px var(--font-m);background:var(--surface2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px}
+.local-only{display:none!important} body.local .local-only{display:revert!important}
+body.local .hbtns button.local-only{display:inline-block!important}
+.legend3{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.legend3 div{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:baseline;font-size:12.5px}
+.chip{font:600 10.5px var(--font-b);letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.chip.r{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.chip.c{background:color-mix(in srgb,var(--z) 20%,transparent);color:var(--z)}
+.chip.s{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+#escM{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+#escM div{background:var(--surface2);border-radius:12px;padding:10px 12px}
+#escM b{display:block;font:500 20px var(--font-m);font-variant-numeric:tabular-nums}
+#escM span{font-size:11.5px;color:var(--muted)}
+button.armed{border-color:var(--bad);color:var(--bad)}
+footer{font-size:12px;color:var(--muted);padding:4px 2px 0;max-width:920px;line-height:1.6}
+/* modo exposición */
+.show .hide-show{display:none!important}
+.show #narrT{font-size:clamp(22px,2.7vw,32px)}
+.show #view{max-height:760px}
+.show .kpi b{font-size:34px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.tabbar{display:flex;gap:6px;overflow-x:auto;padding:5px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface) 85%,transparent);backdrop-filter:blur(6px);position:sticky;top:8px;z-index:5;scrollbar-width:none}
+.tabbar::-webkit-scrollbar{display:none}
+.tab{flex:1 1 0;min-width:max-content;border:0;background:transparent;color:var(--muted);font:500 13.5px var(--font-b);padding:10px 16px;border-radius:10px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.tab:hover:not(:disabled){background:var(--surface2);color:var(--fg)}
+.tab[aria-selected="true"]{background:var(--j1);color:#fff;box-shadow:0 4px 14px var(--glow)}
+:root[data-theme="dark"] .tab[aria-selected="true"]{color:#0C0A17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tab[aria-selected="true"]{color:#0C0A17}}
+.tab svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[data-tab].off{display:none!important}
+.show [data-tab].off[data-keep]{display:block!important}
+.live .simonly{display:none!important}
+.note.warnbox{border:1px solid color-mix(in srgb,var(--warn) 50%,var(--line));background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:10px;padding:10px 12px;color:var(--fg)}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><circle cx="7" cy="20" r="3.2" fill="#fff" stroke="none"/><path d="M7 20 L16 11"/><path d="M16 11 L23 14"/><circle cx="16" cy="11" r="2" fill="#fff" stroke="none"/><path d="M23 14 l0 5 M20 17 l6 0" stroke-width="2"/></svg></div>
+      <h1>Panel Mini SCARA<small>Paletizador de 3 cubos · Equipo 6 · UNJBG Tacna</small></h1>
+    </div>
+    <div class="right">
+      <div class="pills">
+        <span class="pill sim" id="pSrc"><i></i><span id="pSrcT">Simulación del modelo</span></span>
+        <span class="pill" id="pConn"><i></i><span id="pConnT">Robot real: no conectado</span></span>
+        <span class="pill" id="state"><i></i><span id="stateTxt">Detenido</span></span>
+      </div>
+      <div class="hbtns">
+        <button id="bConn" class="local-only primary">Conectar Arduino</button>
+        <button id="bExp" class="local-only">Exportar CSV</button>
+        <button id="bShow" title="Oculta mandos y deja la vista, la narración y los pasos (tecla E)">Modo exposición</button>
+        <button id="bTheme">Tema</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabbar hide-show" role="tablist" aria-label="Secciones del panel">
+    <button class="tab" role="tab" data-go="robot" aria-selected="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.4"/><path d="M6 18 L13 10 L19 13"/><circle cx="13" cy="10" r="1.6"/></svg>Robot</button>
+    <button class="tab" role="tab" data-go="telemetria" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M12 17l4-6"/></svg>Telemetría</button>
+    <button class="tab" role="tab" data-go="pid" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 18c4 0 3-12 8-12 3 0 3 8 10 8"/></svg>PID</button>
+    <button class="tab" role="tab" data-go="registro" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg>Registro</button>
+  </nav>
+
+  <div class="kpis">
+    <div class="kpi" style="--c:var(--j2)"><span>Cubos apilados</span><b id="sC">0 / 3</b><div class="pips" id="pips"><i></i><i></i><i></i></div></div>
+    <div class="kpi" style="--c:var(--j1)"><span>Tiempo de la corrida</span><b id="sT">0,0 s</b><small id="kSpeed">velocidad 1×</small></div>
+    <div class="kpi" style="--c:var(--z)"><span>Mayor sobreimpulso</span><b id="sO">—</b><small>en un movimiento de J1 o J2</small></div>
+    <div class="kpi" style="--c:var(--warn)"><span>Ciclos saturados</span><b id="sS">0</b><small>u llegó a ±UMAX</small></div>
+    <div class="kpi" style="--c:var(--ok)"><span id="kFwL">Ciclo del firmware</span><b>20 ms</b><small id="kFwS">4 pasos de 5 ms · rampa 30 °/s</small></div>
+  </div>
+
+  <div class="grid" data-tab="robot">
+    <div class="stack">
+      <section class="card">
+        <h2>Vista polar · zona de trabajo</h2>
+        <div class="viewbox">
+          <svg id="view" viewBox="-20 -146 182 292" role="img" aria-label="Vista superior del brazo SCARA con su zona de trabajo, cuatro cubos y dos torres"></svg>
+          <div class="hud" id="hud"></div>
+        </div>
+        <div class="viewlegend">
+          <span><b style="background:var(--zone2);border:1px solid var(--zoneline)"></b>Alcance 92 a 130 mm · J1 ±90°</span>
+          <span><b style="background:var(--j2)"></b>Cubo de 20 mm</span>
+          <span><b style="background:var(--j1)"></b>Brazo L1 70 mm · L2 60 mm</span>
+          <span><b style="background:var(--z)"></b>Estela de la punta</span>
+        </div>
+      </section>
+      <section class="card">
+        <h2 id="seqH">Secuencia de apilado</h2>
+        <div class="prog" id="prog"></div>
+        <ol class="steps" id="steps"></ol>
+        <p class="note" id="seqNote">Los 12 pasos se repiten por cada cubo: los cubos 1 y 2 van a la torre A y el 3 a la torre B. La caja 4 se omite porque queda fuera de alcance, igual que en el código. Z sube y baja por tiempo contra dos topes, como en el robot.</p>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card narr">
+        <h2>Qué está haciendo el robot ahora</h2>
+        <p id="narrT">Pulsa «Iniciar simulación» para empezar.</p>
+        <p id="narrS"></p>
+      </section>
+      <section class="card hide-show">
+        <h2>Mando</h2>
+        <div class="btns">
+          <button class="primary" id="bStart">▶ Iniciar simulación</button>
+          <button id="bPause" disabled>❚❚ Pausar</button>
+          <button id="bStep" title="Avanza hasta completar el paso actual y se detiene">Paso a paso</button>
+          <button id="bReset">↺ Reiniciar</button>
+        </div>
+        <div class="row">
+          <label class="simonly" for="speed">Velocidad
+            <select id="speed"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option><option value="20">20×</option><option value="50">50×</option></select>
+          </label>
+          <label class="sw"><input type="checkbox" id="tPid" checked> PID activo</label>
+          <label class="sw"><input type="checkbox" id="tRamp" checked> Rampa 30 °/s</label>
+        </div>
+        <div class="gains">
+          <div><label for="gp">Kp<output id="gpo">×1,0</output></label><input type="range" id="gp" min="0.2" max="3" step="0.1" value="1"></div>
+          <div><label for="gi">Ki<output id="gio">×1,0</output></label><input type="range" id="gi" min="0" max="5" step="0.1" value="1"></div>
+          <div><label for="gd">Kd<output id="gdo">×1,0</output></label><input type="range" id="gd" min="0" max="3" step="0.1" value="1"></div>
+        </div>
+        <div class="btns" style="margin-top:12px">
+          <button id="pFw">Ganancias del firmware</button><button id="pNoD">Sin D (kd = 0)</button><button id="pNoRamp">Sin rampa</button>
+        </div>
+        <p class="hint" id="gHint">Las ganancias multiplican las del firmware en J1 y J2. Con «Sin D» y sin rampa se ve crecer el sobreimpulso en el modelo.</p>
+      </section>
+      <section class="card hide-show">
+        <h2 id="manH">Posición manual · cinemática inversa</h2>
+        <div class="manual simonly">
+          <div><label for="mx">x<output id="mxo">100 mm</output></label><input type="range" id="mx" min="0" max="130" step="1" value="100"></div>
+          <div><label for="my">y<output id="myo">0 mm</output></label><input type="range" id="my" min="-130" max="130" step="1" value="0"></div>
+        </div>
+        <div class="ik simonly" id="ik"></div>
+        <div class="btns" style="margin-top:10px">
+          <button id="bGo" class="simonly">Ir a (x, y)</button><button id="bZup">Subir Z</button><button id="bZdn">Bajar Z</button><button id="bGrip">Abrir pinza</button>
+        </div>
+        <p class="hint" id="manHint">Disponible cuando la secuencia está detenida.</p>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" data-tab="telemetria" data-keep>
+    <h2>Telemetría en vivo</h2>
+    <div class="tele" id="tele"></div>
+  </section>
+
+  <div class="duo hide-show" data-tab="pid">
+    <section class="card" id="anat">
+      <h2>Anatomía del PID</h2>
+      <div class="anat" id="anatBody"></div>
+      <p class="note" id="anatNote">Cada barra es un aporte al par u, medido contra el límite UMAX del eje. P empuja según cuánto falta, I corrige el error acumulado y D frena según la velocidad. La suma es u.</p>
+    </section>
+    <section class="card" id="stepcard">
+      <h2>Respuesta al escalón · 3 s</h2>
+      <div class="btns">
+        <button data-esc="J1">Escalón J1 30°</button><button data-esc="J2">Escalón J2 30°</button><button data-esc="Z">Escalón Z 20 mm</button><button id="bEscClr">Limpiar</button>
+      </div>
+      <div class="lg" id="escLg" style="margin-top:12px"></div>
+      <canvas id="c4" aria-label="Respuesta al escalón"></canvas>
+      <div id="escM"></div>
+      <p class="note" id="escNote">Salto directo de la referencia, sin rampa, como el comando <code>esc</code> del firmware. En simulación se calcula aquí con el modelo. Con el Arduino conectado, el robot recibe el comando y la curva se compara con la que devuelve su propio modelo.</p>
+    </section>
+  </div>
+
+  <section class="card hide-show" data-tab="telemetria">
+    <h2>Gráficas · últimos 12 s</h2>
+    <div class="charts">
+      <div><div class="lg"><span><i style="border-color:var(--j1)"></i>J1</span><span><i style="border-color:var(--j2)"></i>J2</span><span><i class="d" style="border-color:var(--fg)"></i>referencia (rampa)</span></div><canvas id="c1" aria-label="Ángulos de J1 y J2 contra la referencia"></canvas></div>
+      <div><div class="lg"><span><i style="border-color:var(--j1)"></i>u J1</span><span><i style="border-color:var(--j2)"></i>u J2</span><span><i class="d" style="border-color:var(--bad)"></i>límite ±UMAX</span></div><canvas id="c2" aria-label="Esfuerzo de control normalizado"></canvas></div>
+      <div><div class="lg"><span><i style="border-color:var(--z)"></i>Z recorrido</span><span><i class="d" style="border-color:var(--fg)"></i>meta</span></div><canvas id="c3" aria-label="Recorrido de Z por tiempo"></canvas></div>
+    </div>
+  </section>
+
+  <div class="bottom hide-show" data-tab="registro">
+    <section class="card"><h2 id="logH">Monitor serie (simulado)</h2><pre id="log" tabindex="0" aria-live="off"></pre>
+      <div class="term local-only"><input id="cmd" placeholder="Comando al Arduino: go · stop · home · estado · pid on · g j1 0.083 0.005 0.0126" autocomplete="off" spellcheck="false"><button id="bSend">Enviar</button><button id="bSaveLog">Guardar registro</button></div></section>
+
+  </div>
+  <footer class="hide-show" id="foot">Parámetros del firmware: ciclo de 20 ms, 4 pasos de modelo de 5 ms por ciclo, rampa de 30 °/s, centros de servo 103,9° (J1) y 102,3° (J2). En simulación esta página no se comunica con el robot. Conectada por USB (versión local) muestra lo que el Arduino imprime: valores de su modelo, no mediciones de los servos.</footer>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const fm=(v,d=1)=>isFinite(v)?v.toFixed(d).replace(".",",").replace("-","−"):"—";
+const L1=70,L2=60,R=124,RAD=Math.PI/180,CYC=0.02,DT=0.005;
+const AXP={
+ J1:{J:1.3e-3,b:2e-3,umax:0.21,kp:0.083,ki:0.005,kd:0.0126,centro:103.9},
+ J2:{J:2.5e-4,b:5e-4,umax:0.18,kp:0.016,ki:0.001,kd:0.0023,centro:102.3}
+};
+/* coordenadas calibradas del firmware (CAJAS[] y PTO_A / PTO_B, en mm) */
+const CAJ=[[106,-26],[91,-61],[68,-84]]; /* la caja 4 (29,5; -111,6) está marcada sin alcance en el código y se omite */
+const CUBES=CAJ.map(([x,y],i)=>({x,y,a:Math.atan2(y,x)/RAD,tower:i<2?"A":"B",lvl:i%2}));
+const NC=CUBES.length;
+const TOWP={A:{x:6,y:104},B:{x:62,y:79}};
+
+function ik(x,y){
+  const c2=(x*x+y*y-L1*L1-L2*L2)/(2*L1*L2);
+  if(c2>1||c2<-1) return null;
+  for(const sg of [1,-1]){
+    const q2=sg*Math.acos(c2), q1=Math.atan2(y,x)-Math.atan2(L2*Math.sin(q2),L1+L2*Math.cos(q2));
+    const d1=q1/RAD,d2=q2/RAD;
+    if(Math.abs(d1)<=90.001&&Math.abs(d2)<=90.001) return {q1:d1,q2:d2,elbow:sg>0?"+":"−"};
+  }
+  return null;
+}
+
+/* ---------- estado ---------- */
+const cfg={pid:true,ramp:true,kp:1,ki:1,kd:1,speed:1};
+const LOCAL=false; /*LOCAL*/
+const ZMAX=44, trail=[], rec=[];
+const LIVE={on:false,port:null,reader:null,writer:null,t0:0,cube:-1,step:-1,esc:null,lastRx:0,n:0};
+function mkAxis(){return{x:0,v:0,ie:0,ref:0,target:0,u:0,e:0,P:0,I:0,D:0,sat:false,satCyc:0,mv:null,last:null}}
+const W={t:0,J1:mkAxis(),J2:mkAxis(),zf:0,zTarget:0,grip:true,holding:-1,cubes:[],placed:{A:0,B:0},satTotal:0,maxOs:NaN,
+  run:false,paused:false,done:false,once:false,seq:null,hist:[],pulse:{J1:{us:0,tk:0},J2:{us:0,tk:0}}};
+function resetWorld(){
+  W.zv=0;W.t=0;W.J1=mkAxis();W.J2=mkAxis();W.zf=0;W.zTarget=0;W.grip=true;W.holding=-1;W.placed={A:0,B:0};W.satTotal=0;W.maxOs=NaN;
+  W.cubes=CUBES.map((c,i)=>({i,st:"mesa"}));W.run=false;W.paused=false;W.done=false;W.once=false;W.seq=null;W.hist=[];trail.length=0;LIVE.cube=-1;LIVE.step=-1;LIVE.mv=null;LIVE.pend=null;
+  $("#log").innerHTML="";
+}
+
+/* ---------- modelo (misma lógica que paso20ms / pasoModelo) ---------- */
+function stepAxis(name){
+  const A=AXP[name],s=W[name],step=30*CYC;
+  if(s.prof&&cfg.ramp){const u=Math.min(1,(W.t-s.prof.t0)/s.prof.T);s.ref=s.prof.a+(s.prof.b-s.prof.a)*(0.5*(1-Math.cos(Math.PI*u)));if(u>=1)s.prof=null}
+  else{s.prof=null;s.ref = cfg.ramp ? s.ref+Math.max(-step,Math.min(step,s.target-s.ref)) : s.target}
+  const kp=A.kp*cfg.kp,ki=A.ki*cfg.ki,kd=A.kd*cfg.kd; let sat=false,u=0,e=0;
+  for(let k=0;k<4;k++){
+    const r=s.ref*RAD;
+    if(!cfg.pid){s.x=r;s.v=0;s.ie=0;u=0;e=0;s.P=s.I=s.D=0;continue}
+    e=r-s.x; u=kp*e+ki*(s.ie+e*DT)-kd*s.v; s.P=kp*e;s.I=ki*(s.ie+e*DT);s.D=-kd*s.v;
+    if(u>A.umax){u=A.umax;sat=true}else if(u<-A.umax){u=-A.umax;sat=true}else s.ie+=e*DT;
+    const acc=(u-A.b*s.v)/A.J; s.v+=acc*DT; s.x+=s.v*DT;
+  }
+  s.u=u;s.e=e;s.sat=sat; if(sat){s.satCyc++;W.satTotal++}
+  const pos=s.x/RAD;
+  const us=500+(A.centro+pos)*1900/180; W.pulse[name]={us,tk:Math.round(us*4096/20000)};
+  trackMove(name,pos);
+}
+function setTarget(name,deg,T){
+  const s=W[name]; const pos=s.x/RAD; deg=Math.max(-90,Math.min(90,deg));
+  if(Math.abs(deg-s.target)<0.01) return;
+  s.target=deg;s.prof=T?{a:s.ref,b:deg,t0:W.t,T}:null;
+  if(Math.abs(deg-pos)>2) s.mv={s0:pos,T:deg,t0:W.t,peak:pos,lastOut:W.t,inTol:0};
+}
+function trackMove(name,pos){
+  const s=W[name],m=s.mv; if(!m) return;
+  const sg=Math.sign(m.T-m.s0)||1, size=Math.abs(m.T-m.s0), tol=Math.max(0.02*size,0.3);
+  m.peak=sg>0?Math.max(m.peak,pos):Math.min(m.peak,pos);
+  if(Math.abs(pos-m.T)>tol){m.lastOut=W.t;m.inTol=0}else m.inTol+=CYC;
+  if(m.inTol>=0.6 && Math.abs(s.ref-m.T)<0.01){
+    const os=Math.max(0,sg*(m.peak-m.T))/size*100;
+    s.last={os,ts:m.lastOut-m.t0+CYC,size};
+    if(!(W.maxOs>=os)) W.maxOs=os; s.mv=null;
+  }
+}
+const Z_UP=1/3.5, Z_DN=1/3.0; /* fracción del recorrido por segundo, estimado */
+function stepZ(){
+  const d=W.zTarget-W.zf; if(Math.abs(d)<1e-4){W.zf=W.zTarget;return}
+  const v=W.zv>0?W.zv:(d>0?Z_DN:Z_UP), st=v*CYC; W.zf+=Math.max(-st,Math.min(st,d));
+}
+
+/* ---------- secuencia (misma estructura y tiempos que construirSecuencia() del firmware) ---------- */
+function log(msg,cls){
+  const el=$("#log"),near=el.scrollTop+el.clientHeight>=el.scrollHeight-24;
+  const d=document.createElement("div"); d.innerHTML='<span class="t">['+fm(W.t,2).padStart(6," ")+' s]</span> '+(cls?'<span class="'+cls+'">'+msg+'</span>':msg);
+  el.appendChild(d); while(el.childNodes.length>500) el.removeChild(el.firstChild); if(near) el.scrollTop=el.scrollHeight;
+}
+const PAUSA={brazo:1.5,z:1.4,pinza:1.8,mun:1.28};
+function buildPlan(){
+  const P=[{c:-1,st:-1,desc:"Subir cremallera al tope inicial",act:"z",z:0,ms:1000}];
+  const TT=[[8500,12500],[16500,16500],[19000,14000]];
+  CUBES.forEach((c,i)=>{
+    const dest=c.tower,apil=i%2===1,c34=i>=2,tw=TOWP[dest];
+    const A=(st,desc,o)=>P.push({c:i,dest,st,desc,...o});
+    A(0,"Abrir pinza",{act:"grip",open:true});
+    A(1,"Ir hacia posicion de la caja",{act:"arm",x:c.x,y:c.y,T:TT[i][0]});
+    if(i===1)A(2,"Pausa de 1 s antes de agarrar Caja 2",{act:"wait",s:1});
+    A(3,"Bajar cremallera hasta la caja",{act:"z",z:1,ms:600});
+    A(4,"Cerrar pinza para sujetar la caja",{act:"grip",open:false});
+    A(5,c34?"Subir cremallera al DOBLE con la caja":"Subir cremallera al tope con la caja",{act:"z",z:0,ms:c34?2600:1300});
+    A(6,"Girar muneca con la caja arriba",{act:"wrist"});
+    A(7,apil?"Llevar a destino (nivel 2 - encima)":"Llevar a destino (nivel 1 - base)",{act:"arm",x:tw.x,y:tw.y,T:TT[i][1]});
+    A(8,"Regresar muneca a posicion inicial antes de bajar",{act:"wrist"});
+    A(9,apil?"Bajar cremallera sobre caja inferior":"Bajar cremallera hasta la base",{act:"z",z:apil?0.5:1,ms:apil?320:600});
+    A(10,"Abrir pinza para soltar caja",{act:"grip",open:true,release:true});
+    A(11,c34?"Subir cremallera al DOBLE tras soltar":"Subir cremallera al tope tras soltar",{act:"z",z:0,ms:c34?2000:apil?750:1000});
+  });
+  P.push({c:-1,num:4,dest:"B",st:-1,desc:"Caja 4 sin alcance util: omitida sin forzar servos",act:"skip"});
+  P.push({c:-1,st:-2,desc:"Volver al centro (fin de secuencia)",act:"arm",q1:0,q2:0,T:10000,last:true});
+  return P;
+}
+function startSeq(){
+  if(W.done) resetWorld();
+  W.once=true; W.run=true; W.paused=false; W.done=false;
+  W.seq={i:-1,cube:-1,step:-1,dwell:0,hold:false,tIn:0,maxT:9,t0:W.t,tS:W.t,plan:buildPlan()};
+  log("=== INICIO SIMULACION: C1-&gt;A, C2-&gt;A (pausa 1s), C3-&gt;B (Z 2x), C4 omitida ===","k");
+  advance();
+}
+const arrived=()=>Math.abs(W.J1.ref-W.J1.target)<0.01&&Math.abs(W.J2.ref-W.J2.target)<0.01&&Math.abs(W.J1.x/RAD-W.J1.target)<1.5&&Math.abs(W.J2.x/RAD-W.J2.target)<1.5&&Math.abs(W.zf-W.zTarget)<1e-3;
+function enter(){
+  const q=W.seq,p=q.plan[q.i],N=q.plan.length;q.tIn=0;q.tS=W.t;q.step=p.st;q.cube=p.c;
+  const cw=p.c>=0?W.cubes[p.c]:null;
+  log("&gt;&gt; Paso "+(q.i+1)+"/"+N+(p.c>=0?" | Caja "+(p.c+1)+" -&gt; "+p.dest:p.num?" | Caja "+p.num+" -&gt; "+p.dest:"")+" | "+p.desc);
+  let d=0;
+  switch(p.act){
+    case "arm":{
+      const r=p.q1!==undefined?{q1:p.q1,q2:p.q2}:ik(p.x,p.y);
+      const delta=Math.max(Math.abs(r.q1-W.J1.x/RAD),Math.abs(r.q2-W.J2.x/RAD));
+      const T=Math.max(p.T/1000,delta*0.145,delta>1?1.5:0);
+      log("   Moviendo brazo en "+fm(T,1)+" s + 1,5 s de pausa...");
+      setTarget("J1",r.q1,T);setTarget("J2",r.q2,T);d=T+PAUSA.brazo;break}
+    case "z":{const ds=Math.abs(p.z-W.zf),sec=p.ms/1000;W.zTarget=p.z;W.zv=ds>1e-6?ds/sec:0;d=sec+PAUSA.z;break}
+    case "grip":W.grip=p.open;d=PAUSA.pinza;
+      if(p.open&&p.release&&cw){W.holding=-1;cw.st="torre";W.placed[CUBES[p.c].tower]++}
+      if(!p.open&&cw){W.holding=p.c;cw.st="agarrado"}break;
+    case "wrist":d=PAUSA.mun;break;
+    case "wait":d=p.s;break;
+    case "skip":log("   AVISO: Caja 4 (X=29,5, Y=−111,6) fuera de alcance sin forzar servos; se omite el agarre.","w");d=0.1;break;
+  }
+  q.dwell=d;q.maxT=d+9;
+}
+function advance(){
+  const q=W.seq; if(!q) return;
+  q.i++;
+  if(q.i>=q.plan.length){W.run=false;W.done=true;return}
+  enter();
+}
+function fwEstado(){
+  const x=tipXY();
+  log("   Estado -&gt; X="+fm(x[0],1)+" mm, Y="+fm(x[1],1)+" mm | J1="+fm(W.J1.x/RAD,1)+", J2="+fm(W.J2.x/RAD,1)+" | Pinza="+(W.grip?110:135)+" deg ["+(W.grip?"ABIERTA":"CERRADA")+"]");
+}
+function stepSeq(){
+  const q=W.seq; if(!q||!W.run||W.paused) return;
+  q.tIn+=CYC;
+  if(q.dwell>0){q.dwell-=CYC; if(q.dwell>0) return}
+  const ok=arrived()||q.tIn>q.maxT; if(!ok) return;
+  if(!arrived()) log("Tiempo de espera: el eje no se asentó, se sigue con el paso siguiente","w");
+  const p=q.plan[q.i];
+  log("   Completado en "+fm(W.t-q.tS,1)+" s");fwEstado();
+  if(p.last){W.run=false;W.done=true;log("=== SIMULACION COMPLETA OK en "+fm(W.t-q.t0,1)+" s · "+(W.placed.A+W.placed.B)+" cajas apiladas (simulación) ===","k");return}
+  if(q.hold){q.hold=false;W.paused=true;log("Pausa tras el paso","w");return}
+  advance();
+}
+
+/* ---------- ciclo ---------- */
+function cycle(){
+  if(W.run&&!W.paused) stepSeq();
+  stepAxis("J1");stepAxis("J2");stepZ();W.t+=CYC;
+  const h=W.hist; h.push({t:W.t,r1:W.J1.ref,p1:W.J1.x/RAD,u1:W.J1.u/AXP.J1.umax,r2:W.J2.ref,p2:W.J2.x/RAD,u2:W.J2.u/AXP.J2.umax,z:W.zf,zt:W.zTarget});
+  if(h.length>600) h.shift();
+  W.n=(W.n||0)+1; if(W.n%3===0) pushTrail(); if(rec.length<120000) rec.push(["simulacion",W.t,W.J1.ref,W.J1.x/RAD,W.J2.ref,W.J2.x/RAD,(1-W.zTarget)*ZMAX,(1-W.zf)*ZMAX]);
+}
+
+function tipXY(){const a=W.J1.x,b=W.J1.x+W.J2.x;return[L1*Math.cos(a)+L2*Math.cos(b),L1*Math.sin(a)+L2*Math.sin(b)]}
+function pushTrail(){const p=tipXY();trail.push([p[0],-p[1]]);if(trail.length>260)trail.shift()}
+
+/* ---------- vista SVG ---------- */
+const NS="http://www.w3.org/2000/svg", V=$("#view");
+const pt=(x,y)=>[x,-y];
+function el(tag,attrs,parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||V).appendChild(e);return e}
+const arc=(r,a)=>pt(r*Math.cos(a*RAD),r*Math.sin(a*RAD));
+let vTrail=[],vArm1,vArm2,vArmH1,vArmH2,vJ1,vJ2,vTip,vGrip1,vGrip2,vHeld,vCubes=[],vTow={},vTarget,vW1,vW2,vW1t,vW2t;
+function buildView(){
+  V.innerHTML="";
+  const defs=el("defs",{});
+  const lg=el("linearGradient",{id:"gCube",x1:0,y1:0,x2:1,y2:1},defs);
+  el("stop",{offset:"0%",style:"stop-color:color-mix(in srgb,var(--j2) 70%,#fff)"},lg);el("stop",{offset:"100%",style:"stop-color:var(--j2)"},lg);
+  const lz=el("radialGradient",{id:"gZone",cx:0,cy:0,r:130,gradientUnits:"userSpaceOnUse"},defs);
+  el("stop",{offset:"70%",style:"stop-color:var(--j1);stop-opacity:.05"},lz);el("stop",{offset:"100%",style:"stop-color:var(--j1);stop-opacity:.22"},lz);
+  const f=el("filter",{id:"fSh",x:"-30%",y:"-30%",width:"160%",height:"170%"},defs);
+  el("feDropShadow",{dx:0,dy:1.6,stdDeviation:1.6,"flood-color":"#000","flood-opacity":.38},f);
+  /* zona de trabajo */
+  const o1=arc(130,-90),o2=arc(130,90),i2=arc(92.2,90),i1=arc(92.2,-90);
+  el("path",{d:`M${o1} A130 130 0 0 0 ${o2} L${i2} A92.2 92.2 0 0 1 ${i1} Z`,fill:"url(#gZone)",stroke:"var(--zoneline)","stroke-width":1});
+  /* radios cada 15° y anillos */
+  for(let a=-90;a<=90;a+=15){const m=a%45===0;el("line",{x1:0,y1:0,x2:arc(m?136:130,a)[0],y2:arc(m?136:130,a)[1],stroke:"var(--grid)","stroke-width":m?.7:.4})}
+  for(const r of [30,60,92.2,130]) el("path",{d:`M${arc(r,-90)} A${r} ${r} 0 0 0 ${arc(r,90)}`,fill:"none",stroke:r>90?"var(--zoneline)":"var(--grid)","stroke-width":r>90?.9:.5,"stroke-dasharray":r>90?"":"1.5 3"});
+  for(const [r,t] of [[92.2,"92"],[130,"130 mm"]]){const [px,py]=arc(r,86);const e=el("text",{x:px+2,y:py+(r>100?-3:7),"font-size":5,fill:"var(--muted)","font-family":"var(--font-m)"});e.textContent=t}
+  for(const a of [-90,-45,0,45,90]){const [px,py]=arc(143,a);const e=el("text",{x:px,y:py+2,"text-anchor":"middle","font-size":5.5,fill:"var(--muted)","font-family":"var(--font-m)"});e.textContent=(a>0?"+":a<0?"−":"")+Math.abs(a)+"°"}
+    /* torres */
+  for(const k of ["A","B"]){
+    const p=TOWP[k],[sx,sy]=pt(p.x,p.y);
+    el("circle",{cx:sx,cy:sy,r:16,fill:"var(--surface2)",stroke:"var(--muted)","stroke-width":1,"stroke-dasharray":"3 3",opacity:.9});
+    const t=el("text",{x:sx,y:sy-20,"text-anchor":"middle","font-size":6.5,"font-weight":600,fill:"var(--fg)"});t.textContent="Torre "+k;
+    vTow[k]=[el("rect",{x:sx-10,y:sy-10,width:20,height:20,rx:2.5,fill:"url(#gCube)",opacity:0,stroke:"var(--surface)","stroke-width":.8,filter:"url(#fSh)"}),
+             el("rect",{x:sx-8,y:sy-12,width:20,height:20,rx:2.5,fill:"url(#gCube)",opacity:0,stroke:"var(--surface)","stroke-width":.8,filter:"url(#fSh)"})];
+  }
+  vCubes=CUBES.map((c,i)=>{
+    const [sx,sy]=pt(c.x,c.y), g=el("g",{});
+    el("rect",{x:-10,y:-10,width:20,height:20,rx:2.5,fill:"url(#gCube)",stroke:"var(--surface)","stroke-width":.8,filter:"url(#fSh)"},g);
+    const t=el("text",{x:0,y:3,"text-anchor":"middle","font-size":8,"font-weight":700,fill:"#14121F"},g);t.textContent=i+1;
+    g.setAttribute("transform",`translate(${sx} ${sy}) rotate(${-c.a})`);g._base={sx,sy,a:c.a};return g});
+  /* estela en tramos que se desvanecen */
+  vTrail=[];for(let i=0;i<5;i++) vTrail.push(el("polyline",{fill:"none",stroke:"var(--z)","stroke-width":1.5,opacity:.12+.17*i,"stroke-linejoin":"round","stroke-linecap":"round"}));
+  vTarget=el("g",{opacity:.85});
+  el("circle",{r:4.2,fill:"none",stroke:"var(--fg)","stroke-width":.8,"stroke-dasharray":"1.6 1.6"},vTarget);
+  el("path",{d:"M-7 0H-2.5M2.5 0H7M0 -7V-2.5M0 2.5V7",stroke:"var(--fg)","stroke-width":.8},vTarget);
+  /* cuñas de ángulo */
+  vW1=el("path",{fill:"var(--j1)",opacity:.3});vW2=el("path",{fill:"var(--j2)",opacity:.34});
+  vW1t=el("text",{"font-size":5.5,"font-weight":600,fill:"var(--j1)","font-family":"var(--font-m)"});vW2t=el("text",{"font-size":5.5,"font-weight":600,fill:"var(--j2)","font-family":"var(--font-m)"});
+  /* base y eslabones */
+  el("circle",{cx:0,cy:0,r:13,fill:"var(--surface)",stroke:"var(--line)","stroke-width":1.2,filter:"url(#fSh)"});
+  vArm1=el("line",{stroke:"var(--j1)","stroke-width":11,"stroke-linecap":"round",filter:"url(#fSh)"});
+  vArm2=el("line",{stroke:"var(--j1)","stroke-width":9,"stroke-linecap":"round",opacity:.86,filter:"url(#fSh)"});
+  vArmH1=el("line",{stroke:"#fff","stroke-width":2.6,"stroke-linecap":"round",opacity:.22});
+  vArmH2=el("line",{stroke:"#fff","stroke-width":2.2,"stroke-linecap":"round",opacity:.22});
+  vJ1=el("circle",{cx:0,cy:0,r:5,fill:"var(--surface)",stroke:"var(--j1)","stroke-width":2});
+  vJ2=el("circle",{r:4.5,fill:"var(--surface)",stroke:"var(--j1)","stroke-width":2});
+  vHeld=el("rect",{x:-10,y:-10,width:20,height:20,rx:2.5,fill:"url(#gCube)",stroke:"var(--surface)","stroke-width":.8,opacity:0,filter:"url(#fSh)"});
+  vGrip1=el("line",{stroke:"var(--fg)","stroke-width":2.4,"stroke-linecap":"round"});
+  vGrip2=el("line",{stroke:"var(--fg)","stroke-width":2.4,"stroke-linecap":"round"});
+  vTip=el("circle",{r:2,fill:"var(--fg)"});
+}
+function wedge(cx,cy,r,a0,a1){ /* ángulos matemáticos en grados, cuña de a0 a a1 alrededor de (cx,cy) en coordenadas SVG */
+  if(Math.abs(a1-a0)<.3) return "";
+  const p0=[cx+r*Math.cos(a0*RAD),cy-r*Math.sin(a0*RAD)],p1=[cx+r*Math.cos(a1*RAD),cy-r*Math.sin(a1*RAD)];
+  return `M${cx} ${cy} L${p0[0]} ${p0[1]} A${r} ${r} 0 0 ${a1>a0?0:1} ${p1[0]} ${p1[1]} Z`;
+}
+function drawView(){
+  const a1=W.J1.x/RAD,a2=W.J2.x/RAD,r1=a1*RAD,r12=(a1+a2)*RAD;
+  const ex=L1*Math.cos(r1),ey=L1*Math.sin(r1),tx=ex+L2*Math.cos(r12),ty=ey+L2*Math.sin(r12);
+  const [E1,E2]=pt(ex,ey),[T1,T2]=pt(tx,ty);
+  for(const [l,x1,y1,x2,y2] of [[vArm1,0,0,E1,E2],[vArmH1,0,0,E1,E2],[vArm2,E1,E2,T1,T2],[vArmH2,E1,E2,T1,T2]]){l.setAttribute("x1",x1);l.setAttribute("y1",y1);l.setAttribute("x2",x2);l.setAttribute("y2",y2)}
+  vJ2.setAttribute("cx",E1);vJ2.setAttribute("cy",E2);vTip.setAttribute("cx",T1);vTip.setAttribute("cy",T2);
+  vW1.setAttribute("d",wedge(0,0,24,0,a1));vW2.setAttribute("d",wedge(E1,E2,17,a1,a1+a2));
+  vW1t.textContent=Math.abs(a1)>6?"q1 "+fm(a1,0)+"°":"";vW2t.textContent=Math.abs(a2)>6?"q2 "+fm(a2,0)+"°":"";
+  vW1t.setAttribute("x",27*Math.cos(a1*RAD/2));vW1t.setAttribute("y",-27*Math.sin(a1*RAD/2)+2);
+  vW2t.setAttribute("x",E1+20*Math.cos((a1+a2/2)*RAD));vW2t.setAttribute("y",E2-20*Math.sin((a1+a2/2)*RAD)+2);
+  const dir=-(a1+a2), open=W.grip?5.2:2.6, gl=7;
+  const ca=Math.cos(dir*RAD),sa=Math.sin(dir*RAD);
+  for(const [g,s] of [[vGrip1,1],[vGrip2,-1]]){
+    const ox=-sa*open*s,oy=ca*open*s;
+    g.setAttribute("x1",T1+ox);g.setAttribute("y1",T2+oy);g.setAttribute("x2",T1+ox+ca*gl);g.setAttribute("y2",T2+oy+sa*gl);
+  }
+  const held=W.holding>=0;
+  vHeld.setAttribute("opacity",held?1:0);
+  if(held){vHeld.setAttribute("transform",`translate(${T1+ca*7} ${T2+sa*7}) rotate(${dir})`)}
+  W.cubes.forEach((c,i)=>{vCubes[i].style.display=c.st==="mesa"?"":"none"});
+  for(const k of ["A","B"]){const n=W.placed[k];vTow[k][0].setAttribute("opacity",n>=1?1:0);vTow[k][1].setAttribute("opacity",n>=2?1:0)}
+  const tg=(LIVE.on?W.J1.ref:W.J1.target)*RAD,tg2=((LIVE.on?W.J1.ref:W.J1.target)+(LIVE.on?W.J2.ref:W.J2.target))*RAD;
+  const [gx,gy]=pt(L1*Math.cos(tg)+L2*Math.cos(tg2),L1*Math.sin(tg)+L2*Math.sin(tg2));
+  vTarget.setAttribute("transform",`translate(${gx} ${gy})`);
+  const n=trail.length,k=Math.ceil(n/5)||1;
+  vTrail.forEach((pl,i)=>{const seg=trail.slice(Math.max(0,i*k-1),(i+1)*k);pl.setAttribute("points",seg.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" "))});
+  $("#hud").innerHTML=`<em>punta</em> x ${fm(tx,1)}  y ${fm(ty,1)} mm<br><em>pinza</em> ${LIVE.on?(W.holding>=0?"con cubo "+(W.holding+1):"—"):(W.grip?"abierta":"cerrada")}${held&&!LIVE.on?" · cubo "+(W.holding+1):""}`;
+}
+
+/* ---------- telemetría ---------- */
+const dp=(r,a)=>[100+r*Math.sin(a*RAD),100-r*Math.cos(a*RAD)];
+function buildTele(){
+  $("#tele").innerHTML=["J1","J2","Z"].map(n=>{
+    const col=n==="J1"?"var(--j1)":n==="J2"?"var(--j2)":"var(--z)";
+    const nm=n==="J1"?"J1 hombro":n==="J2"?"J2 codo":"Z cremallera";
+    const tg=n==="Z"?"por tiempo":"PID simulado";
+    const rows=n==="Z"?`<dt>Meta</dt><dd id="${n}_r">—</dd><dt>Estado</dt><dd id="${n}_s">—</dd><dt id="Z_k1">Subida / bajada</dt><dd id="Z_d1">≈ 3,5 s / 3,0 s</dd><dt id="Z_k2">Control</dt><dd id="Z_d2">servo 360° + 2 topes</dd>`
+      :`<dt>Referencia</dt><dd id="${n}_r">—</dd><dt>Meta final</dt><dd id="${n}_g">—</dd><dt>Error</dt><dd id="${n}_e">—</dd><dt>u (par)</dt><dd id="${n}_u">—</dd><dt>Servo</dt><dd id="${n}_p">—</dd><dt>Pulso</dt><dd id="${n}_pu">—</dd><dt>Último mov.</dt><dd id="${n}_m">—</dd>`;
+    let g="";
+    if(n==="Z"){
+      g=`<svg class="elev" viewBox="0 0 200 118" aria-hidden="true"><rect class="tr" x="82" y="6" width="36" height="104" rx="6"/><rect class="fl" id="Z_fl" x="82" y="6" width="36" height="0" rx="6"/>
+        <line class="tg" id="Z_tg" x1="70" x2="130" y1="6" y2="6"/><rect class="car" id="Z_mk" x="76" y="6" width="48" height="12" rx="4"/>
+        <text class="tx" x="130" y="12">arriba</text><text class="tx" x="130" y="112">abajo (tope)</text></svg>`;
+    }else{
+      let tk="";for(let a=-90;a<=90;a+=30){const p=dp(80,a),q=dp(a%90===0?66:72,a),t=dp(94,a);tk+=`<line class="tk" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`+(a%90===0||a===0?`<text class="tx" x="${t[0]}" y="${t[1]+3}" text-anchor="middle">${a>0?"+":a<0?"−":""}${Math.abs(a)}°</text>`:"")}
+      const s=dp(80,-90),e=dp(80,90);
+      g=`<svg class="dial" viewBox="0 0 200 112" aria-hidden="true"><path class="tr" d="M${s} A80 80 0 0 1 ${e}"/>${tk}<path class="va" id="${n}_va" stroke="${col}" d=""/>
+        <path class="rf" id="${n}_rk" d="M100 17 l-5 -10 h10 z"/><line class="nd" id="${n}_nd" x1="100" y1="100" x2="100" y2="34"/><circle class="hub" cx="100" cy="100" r="6"/></svg>`;
+    }
+    return `<div class="ax" style="--c:${col}"><header><h3><i></i>${nm}</h3><span class="tag" id="${n}_tag">${tg}</span></header>
+      <div class="dialwrap">${g}</div>
+      <div class="dialnum" style="position:static;margin-top:${n==="Z"?6:-2}px"><div class="big" id="${n}_v">—<span id="${n}_un"> ${n==="Z"?"%":"°"}</span></div></div>
+      <dl class="kv">${rows}</dl><div><span class="badge" id="${n}_b">—</span></div></div>`}).join("");
+}
+function drawTele(){
+  const L=LIVE.on;
+  for(const n of ["J1","J2"]){
+    const s=W[n],pos=s.x/RAD,us=500+(AXP[n].centro+pos)*1900/180;
+    $("#"+n+"_v").firstChild.nodeValue=fm(pos,2);
+    $("#"+n+"_r").textContent=fm(s.ref,2)+" °";$("#"+n+"_g").textContent=L?"—":fm(s.target,2)+" °";
+    $("#"+n+"_e").textContent=fm(s.ref-pos,3)+" °";$("#"+n+"_u").textContent=fm(L?SH[n].u:s.u,4)+" N·m"+(L?" (modelo)":"");
+    $("#"+n+"_p").textContent=fm(AXP[n].centro+pos,1)+" °";
+    $("#"+n+"_pu").textContent=Math.round(us)+" µs · "+Math.round(us*4096/20000)+" ticks";
+    $("#"+n+"_m").textContent=(!L&&s.last)?fm(s.last.os,1)+" % · "+fm(s.last.ts,2)+" s":"—";
+    const cp=Math.max(-90,Math.min(90,pos)),p0=dp(80,0),p1=dp(80,cp);
+    $("#"+n+"_va").setAttribute("d",Math.abs(cp)<.2?"":`M${p0} A80 80 0 0 ${cp>0?1:0} ${p1}`);
+    $("#"+n+"_nd").setAttribute("transform",`rotate(${cp} 100 100)`);
+    $("#"+n+"_rk").setAttribute("transform",`rotate(${Math.max(-90,Math.min(90,s.ref))} 100 100)`);
+    $("#"+n+"_tag").textContent=L?"reconstruido del registro":"PID simulado";
+    const b=$("#"+n+"_b");
+    if(L){b.className="badge";b.textContent="posición reconstruida, no medida"}
+    else if(!cfg.pid){b.className="badge";b.textContent="PID apagado · sigue la referencia"}
+    else if(s.sat){b.className="badge sat";b.textContent="saturado en ±UMAX"}
+    else{b.className="badge ok";b.textContent="dentro de ±UMAX ("+fm(AXP[n].umax,2)+" N·m)"}
+  }
+  const zmm=(1-W.zf)*ZMAX,zr=(1-W.zTarget)*ZMAX;
+  $("#Z_v").firstChild.nodeValue=fm(W.zf*100,0);$("#Z_un").textContent=L?" % estimado":" %";
+  $("#Z_r").textContent=fm(W.zTarget*100,0)+" %";
+  const cy=6+Math.max(0,Math.min(1,W.zf))*92,ty=6+Math.max(0,Math.min(1,W.zTarget))*104;
+  $("#Z_mk").setAttribute("y",cy);$("#Z_fl").setAttribute("height",cy-6+6);$("#Z_tg").setAttribute("y1",ty);$("#Z_tg").setAttribute("y2",ty);
+  const mv=Math.abs(W.zf-W.zTarget)>(L?0.01:1e-3);
+  $("#Z_s").textContent=mv?(W.zTarget>W.zf?"bajando":"subiendo"):(W.zf<0.01?"arriba":"abajo");
+  $("#Z_tag").textContent=L?"estimado por tiempo":"por tiempo";
+  $("#Z_k1").textContent=L?"Tiempo activo":"Subida / bajada";$("#Z_d1").textContent=L?"el que fija el firmware":"≈ 3,5 s / 3,0 s";
+  $("#Z_k2").textContent="Control";$("#Z_d2").textContent=L?"servo 360° por tiempo":"servo 360° + 2 topes";
+  const b=$("#Z_b");b.className="badge"+(mv||L?"":" ok");b.textContent=L?"altura estimada, no medida":(mv?"en movimiento (tiempo estimado)":"en reposo");
+}
+
+const STEPS_LIVE=["Abrir pinza","Ir sobre la caja","Pausa de 1 s (caja 2)","Bajar Z","Cerrar pinza","Subir Z con caja","Girar muñeca","Llevar a la torre","Regresar muñeca","Bajar Z en la torre","Abrir pinza (soltar)","Subir Z"];
+const STEPS_SIM=STEPS_LIVE;
+let stepsMode=null;
+function buildSteps(){
+  stepsMode=LIVE.on;const L=LIVE.on?STEPS_LIVE:STEPS_SIM;
+  $("#steps").innerHTML=L.map((s,i)=>`<li data-i="${i}"><b>${i+1}</b>${s}</li>`).join("");
+  $("#prog").innerHTML=CUBES.map((c,i)=>`<div class="cube" data-c="${i}"><b>Cubo ${i+1}</b><span>→ torre ${c.tower}, nivel ${c.lvl+1}</span></div>`).join("");
+  $("#seqH").textContent=LIVE.on?"Secuencia que informa el Arduino":"Secuencia de apilado";
+  $("#seqNote").textContent=LIVE.on?"Los pasos se deducen de las líneas que imprime el firmware (>> Paso, Moviendo brazo, Estado). Si tu .ino imprime otros textos, este resaltado puede no avanzar.":"Los 12 pasos se repiten por cada cubo: los cubos 1 y 2 van a la torre A y el 3 a la torre B. La caja 4 se omite porque queda fuera de alcance, igual que en el código. Z sube y baja por tiempo contra dos topes, como en el robot.";
+}
+function drawSteps(){
+  if(stepsMode!==LIVE.on) buildSteps();
+  const q=W.seq,cur=LIVE.on?LIVE.step:(q?q.step:-1),active=LIVE.on?W.run:!!q;
+  document.querySelectorAll("#steps li").forEach((li,i)=>{
+    li.className=""; if(W.done){li.className="past";return}
+    if(!active||cur<0) return;
+    if(i===cur) li.className="on"; else if(i<cur) li.className="past";
+  });
+  const curCube=LIVE.on?LIVE.cube:(q?q.cube:-1);
+  document.querySelectorAll("#prog .cube").forEach((d,i)=>{
+    const c=W.cubes[i]; d.className="cube"+(c.st==="torre"?" fin":(curCube===i&&W.run?" act":""));
+  });
+}
+
+const NARR_LIVE=[
+ "Abre la pinza antes de ir por la caja.",
+ "Cinemática inversa: el Arduino calcula J1 y J2 para llegar sobre la caja y mueve el brazo con una rampa suave en el tiempo que él mismo indica.",
+ "Pausa de 1 segundo antes de agarrar la caja 2, para que el brazo se asiente.",
+ "Baja la cremallera Z por tiempo, sin sensor, hasta quedar a la altura de la caja.",
+ "Cierra la pinza y sujeta la caja.",
+ "Sube Z con la caja agarrada.",
+ "Gira la muñeca con la caja arriba.",
+ "Cinemática inversa hacia la torre: lleva la caja al punto de destino.",
+ "Regresa la muñeca a su posición inicial antes de bajar.",
+ "Baja Z sobre la torre; si es el segundo nivel baja menos porque ya hay una caja debajo.",
+ "Abre la pinza y suelta la caja.",
+ "Sube Z, ya sin caja."];
+const NARR_SIM=NARR_LIVE;
+let lastNarr="";
+function narr(){
+  let t,x="";const q=W.seq;
+  if(LIVE.on){
+    if(W.run) t=LIVE.step>=0?NARR_LIVE[LIVE.step]:"Sube la cremallera al tope inicial o vuelve al centro.";
+    else t=W.done?"Secuencia terminada. El robot vuelve a home.":"Arduino conectado. Pulsa «Iniciar» para enviar go, o «Siguiente paso» para enviar next.";
+  }else if(W.done) t="Terminó la simulación: "+(W.placed.A+W.placed.B)+" cubos apilados. Pulsa «Repetir» para verla otra vez.";
+  else if(!W.run) t=W.once?"Simulación detenida.":"Pulsa «Iniciar simulación» para empezar.";
+  else if(W.paused) t="En pausa. Pulsa «Continuar» o «Paso a paso».";
+  else if(q.step===-2) t="Todos los cajas listos: el brazo vuelve al centro.".replace("Todos los cajas","Todas las cajas");
+  else if(q.step===-1) t="Sube la cremallera al tope inicial para empezar desde una posición conocida.";
+  else t=NARR_SIM[q.step];
+  const j1=W.J1,j2=W.J2;
+  x="J1 "+fm(j1.x/RAD,1)+"° (ref "+fm(j1.ref,1)+"°) · J2 "+fm(j2.x/RAD,1)+"° (ref "+fm(j2.ref,1)+"°) · Z "+fm(W.zf*100,0)+" %";
+  if(!LIVE.on&&(j1.sat||j2.sat)) x+=" · PID saturado";
+  const key=t+"|"+x; if(key===lastNarr) return; lastNarr=key;
+  $("#narrT").textContent=t;$("#narrS").textContent=x;
+}
+function buildAnat(){
+  $("#anatBody").innerHTML=["J1","J2"].map(n=>`<div><h3>${n==="J1"?"J1 hombro":"J2 codo"}</h3>`+[["P","--j1"],["I","--j2"],["D","--z"],["u","--fg"]].map(([k,c])=>`<div class="ab"><b>${k}</b><div class="tr"><div class="fl" id="ab_${n}_${k}" style="background:var(${c})"></div></div><output id="abv_${n}_${k}">0</output></div>`).join("")+`</div>`).join("");
+}
+let anatMode=null;
+function drawAnat(){
+  if(anatMode!==LIVE.on){anatMode=LIVE.on;buildAnat()}
+  const src=LIVE.on?SH:W;
+  for(const n of ["J1","J2"]){
+    const s=src[n],um=AXP[n].umax;
+    for(const [k,v] of [["P",s.P],["I",s.I],["D",s.D],["u",s.u]]){
+      const f=Math.max(-1,Math.min(1,v/um)),e=$("#ab_"+n+"_"+k);
+      e.style.left=(f>=0?50:50+f*50)+"%";e.style.width=Math.abs(f)*50+"%";
+      $("#abv_"+n+"_"+k).textContent=fm(v,4);
+    }
+  }
+}
+function drawStatus(){
+  const p=$("#state"),t=$("#stateTxt"),L=LIVE.on;
+  let cls="pill",txt="Detenido";
+  if(W.done){cls+=" done";txt="Terminado"}else if(W.run&&W.paused){cls+=" pause";txt="En pausa"}else if(W.run){cls+=" run";txt="En marcha"}
+  p.className=cls;t.textContent=txt;
+  const src=$("#pSrc"),con=$("#pConn");
+  if(L){src.className="pill live";$("#pSrcT").textContent="Vista reconstruida del registro serie";
+    con.className="pill live";$("#pConnT").textContent="Arduino conectado por USB"}
+  else{src.className="pill sim";$("#pSrcT").textContent="Simulación del modelo";con.className="pill";$("#pConnT").textContent="Robot real: no conectado"}
+  $("#sT").textContent=fm(W.t,1)+" s";document.querySelectorAll("#pips i").forEach((e,i)=>e.classList.toggle("on",i<W.placed.A+W.placed.B));$("#kSpeed").textContent="velocidad "+(L?"del robot":String(+$("#speed").value).replace(".",",")+"×");$("#sC").textContent=(W.placed.A+W.placed.B)+" / "+NC;
+  $("#sO").textContent=isFinite(W.maxOs)&&!L?fm(W.maxOs,1)+" %":"—";$("#sS").textContent=L?SH.sat:W.satTotal;
+  const run=W.run;
+  $("#bStart").textContent=L?"▶ Iniciar (go)":(W.done?"▶ Repetir simulación":(W.run&&W.paused?"▶ Continuar":"▶ Iniciar simulación"));
+  $("#bStart").disabled=L?run:(run&&!W.paused);$("#bPause").disabled=L?!run:!(run&&!W.paused);
+  $("#bPause").textContent=L?"■ Parar (stop)":"❚❚ Pausar";$("#bReset").textContent=L?"⌂ Centrar":"↺ Reiniciar";$("#gHint").textContent=L?"Con el Arduino conectado el PID corre en el modelo, siguiendo la trayectoria reconstruida del registro. No se envía nada al robot.":"Las ganancias multiplican las del firmware en J1 y J2. Con «Sin D» y sin rampa se ve crecer el sobreimpulso en el modelo.";$("#manH").textContent=L?"Prueba manual":"Posición manual · cinemática inversa";$("#kFwL").textContent=L?"Movimiento del firmware":"Ciclo del firmware";$("#kFwS").textContent=L?"rampa suave, tiempo fijado por el firmware":"4 pasos de 5 ms · rampa 30 °/s";
+  $("#bStep").disabled=L?run:false;$("#speed").disabled=L;document.body.classList.toggle("live",L);$("#bStep").textContent=L?"Siguiente paso (next)":"Paso a paso";
+  document.querySelectorAll(".manual input,#bGo,#bZup,#bZdn,#bGrip").forEach(e=>e.disabled=run);
+  $("#manHint").textContent=L?"Con el robot: Subir Z, Bajar Z y Pinza envían subir, bajar, abrir y cerrar. El firmware no tiene un comando x, y.":(run?"Detén o reinicia la secuencia para mover el brazo a mano.":"Fija x e y, se calculan q1 y q2 y el brazo se mueve con rampa y PID.");
+  $("#bGrip").textContent=W.grip?"Cerrar pinza":"Abrir pinza";
+  $("#logH").textContent=L?"Monitor serie (Arduino)":"Monitor serie (simulado)";
+  $("#bConn").textContent=L?"Desconectar":"Conectar Arduino";$("#bConn").classList.toggle("primary",!L);
+  $("#bSend").disabled=!L;$("#cmd").disabled=!L;
+}
+
+/* ---------- gráficas ---------- */
+const cv={c1:$("#c1"),c2:$("#c2"),c3:$("#c3")};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function prep(c){
+  const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1,w=Math.round(r.width*d),h=Math.round(r.height*d);
+  if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+  const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,r.width,r.height);return{g,w:r.width,h:r.height};
+}
+function plot(c,series,y0,y1,ticks,unit,hl){
+  const {g,w,h}=prep(c),m={l:36,r:8,t:8,b:20},pw=w-m.l-m.r,ph=h-m.t-m.b,H=W.hist,t1=H.length?H[H.length-1].t:12,t0=t1-12;
+  const X=t=>m.l+(t-t0)/12*pw,Y=v=>m.t+(1-(v-y0)/(y1-y0))*ph;
+  g.font="11px "+css("--font-m");g.fillStyle=css("--muted");g.strokeStyle=css("--grid");g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+  ticks.forEach(v=>{g.beginPath();g.moveTo(m.l,Y(v)+.5);g.lineTo(w-m.r,Y(v)+.5);g.stroke();g.fillText(String(v).replace("-","−")+unit,m.l-5,Y(v))});
+  g.textBaseline="top";
+  for(let s=0;s<=12;s+=3){const tt=t0+s;g.textAlign=s===12?"right":"center";g.fillText(fm(Math.max(0,tt),0)+" s",X(tt),h-m.b+5)}
+  if(hl) for(const v of hl){g.strokeStyle=css("--bad");g.setLineDash([4,3]);g.beginPath();g.moveTo(m.l,Y(v));g.lineTo(w-m.r,Y(v));g.stroke();g.setLineDash([])}
+  g.save();g.beginPath();g.rect(m.l,m.t-2,pw,ph+4);g.clip();
+  for(const s of series){
+    g.strokeStyle=css(s.col);g.lineWidth=s.w||2;g.setLineDash(s.dash?[5,4]:[]);g.beginPath();let st=false;
+    for(const p of H){if(p.t<t0-0.1)continue;const x=X(p.t),y=Y(s.f(p));if(!st){g.moveTo(x,y);st=true}else g.lineTo(x,y)}
+    g.stroke();
+  }
+  g.restore();
+}
+function drawCharts(){
+  plot(cv.c1,[{f:p=>p.r1,col:"--fg",dash:1,w:1.2},{f:p=>p.r2,col:"--fg",dash:1,w:1.2},{f:p=>p.p1,col:"--j1"},{f:p=>p.p2,col:"--j2"}],-100,100,[-90,-45,0,45,90],"°");
+  plot(cv.c2,[{f:p=>p.u1,col:"--j1"},{f:p=>p.u2,col:"--j2"}],-1.2,1.2,[-1,-0.5,0,0.5,1],"",[1,-1]);
+  plot(cv.c3,[{f:p=>p.zt*100,col:"--fg",dash:1,w:1.2},{f:p=>p.z*100,col:"--z"}],-5,105,[0,25,50,75,100],"%");
+  drawEsc();
+}
+
+/* ---------- respuesta al escalón ---------- */
+const ESCP={J1:{...AXP.J1,unit:"°",target:30,g:false,col:"--j1"},J2:{...AXP.J2,unit:"°",target:30,g:false,col:"--j2"},Z:{J:0.052,b:0.10,umax:9.5,kp:20.8,ki:60,kd:1.36,unit:"mm",target:20,g:true,col:"--z"}};
+const ESC={ax:"J1",sim:null,ard:null};
+function simEsc(ax){
+  const A=ESCP[ax],T=A.target,sc=ax==="Z"?1:1,kp=A.kp*(ax==="Z"?1:cfg.kp),ki=A.ki*(ax==="Z"?1:cfg.ki),kd=A.kd*(ax==="Z"?1:cfg.kd);
+  const tgt=ax==="Z"?T/1000:T*RAD;let x=0,v=0,ie=0;const rows=[];
+  for(let n=0;n<150;n++){
+    let u=0;
+    for(let k=0;k<4;k++){
+      if(!cfg.pid){x=tgt;v=0;u=0;continue}
+      const e=tgt-x;u=kp*e+ki*(ie+e*DT)-kd*v;
+      if(u>A.umax)u=A.umax;else if(u<-A.umax)u=-A.umax;else ie+=e*DT;
+      const acc=(u-A.b*v-(A.g?A.J*9.81:0))/A.J;v+=acc*DT;x+=v*DT;
+    }
+    rows.push({t:(n+1)*CYC,ref:T,pos:ax==="Z"?x*1000:x/RAD,u});
+  }
+  return rows;
+}
+function escMetrics(rows,T){
+  if(!rows||!rows.length) return null;
+  let peak=-Infinity,last=-1;const tol=0.02*Math.abs(T);
+  rows.forEach((r,i)=>{if(r.pos>peak)peak=r.pos;if(Math.abs(r.pos-T)>tol)last=i});
+  const os=Math.max(0,peak-T)/Math.abs(T)*100,ts=last>=rows.length-1?null:(last<0?rows[0].t:rows[last+1].t);
+  return{os,ts,fin:rows[rows.length-1].pos};
+}
+function runEsc(ax){
+  ESC.ax=ax;ESC.sim=simEsc(ax);ESC.ard=null;
+}
+function setH(e,h){if(e._h!==h){e._h=h;e.innerHTML=h}}
+function drawEsc(){
+  if(!ESC.sim) ESC.sim=simEsc(ESC.ax);
+  const A=ESCP[ESC.ax],T=A.target,ard=ESC.ard,c=$("#c4");
+  const {g,w,h}=prep(c),m={l:42,r:8,t:8,b:22},pw=w-m.l-m.r,ph=h-m.t-m.b,y1=T*1.35,y0=0;
+  const X=t=>m.l+t/3*pw,Y=v=>m.t+(1-(v-y0)/(y1-y0))*ph;
+  g.font="11px "+css("--font-m");g.fillStyle=css("--muted");g.strokeStyle=css("--grid");g.lineWidth=1;g.textAlign="right";g.textBaseline="middle";
+  const tk=[0,T*0.5,T,T*1.25];tk.forEach(v=>{g.beginPath();g.moveTo(m.l,Y(v)+.5);g.lineTo(w-m.r,Y(v)+.5);g.stroke();g.fillText(fm(v,0)+A.unit,m.l-5,Y(v))});
+  g.textBaseline="top";for(let t=0;t<=3;t++){g.textAlign=t===3?"right":(t===0?"left":"center");g.fillText(t+" s",X(t),h-m.b+5)}
+  g.strokeStyle=css("--fg");g.globalAlpha=.55;g.setLineDash([5,4]);g.beginPath();g.moveTo(X(0),Y(T));g.lineTo(X(3),Y(T));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  const band=0.02*T;g.fillStyle=css("--zone");g.fillRect(m.l,Y(T+band),pw,Y(T-band)-Y(T+band));
+  const line=(rows,wd,dash)=>{g.strokeStyle=css(A.col);g.lineWidth=wd;g.setLineDash(dash?[3,3]:[]);g.beginPath();rows.forEach((r,i)=>{const x=X(r.t),y=Y(Math.max(y0,Math.min(y1,r.pos)));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])};
+  if(ard){line(ESC.sim,1.6,true);line(ard,2.6,false)}else line(ESC.sim,2.4,false);
+  setH($("#escLg"),'<span><i class="d" style="border-color:var(--fg)"></i>referencia '+fm(T,0)+" "+A.unit+'</span>'+(ard?'<span><i style="border-color:var('+A.col+')"></i>modelo del Arduino</span><span><i class="d" style="border-color:var('+A.col+')"></i>modelo de esta página</span>':'<span><i style="border-color:var('+A.col+')"></i>modelo de esta página</span>')+'<span style="color:var(--muted)">banda ±2 %</span>');
+  const ms=escMetrics(ESC.sim,T),ma=escMetrics(ard,T);
+  const box=(t,mm)=>mm?`<div><b>${fm(mm.os,1)} %</b><span>${t}: sobreimpulso</span></div><div><b>${mm.ts==null?"no asienta":fm(mm.ts,2)+" s"}</b><span>${t}: asentamiento (2 %)</span></div>`:"";
+  setH($("#escM"),box(ard?"Página":"Modelo",ms)+(ma?box("Arduino",ma):""));
+}
+
+/* ---------- bucle ---------- */
+let last=performance.now(),acc=0;
+function frame(now){
+  const dt=Math.min(0.1,(now-last)/1000);last=now;
+  if(LIVE.on) liveTick(now,dt);
+  if(!LIVE.on){
+    acc+=dt*cfg.speed; let n=0;
+    while(acc>=CYC&&n<400){cycle();acc-=CYC;n++}
+    if(acc>CYC*400) acc=0;
+  }
+  drawView();drawTele();drawSteps();drawStatus();narr();drawAnat();drawCharts();
+  requestAnimationFrame(frame);
+}
+
+/* ---------- registro crudo (modo Arduino) ---------- */
+function logLine(msg,cls){
+  const el=$("#log"),near=el.scrollTop+el.clientHeight>=el.scrollHeight-24;
+  const d=document.createElement("div");
+  const safe=String(msg).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  d.innerHTML=cls?'<span class="'+cls+'">'+safe+'</span>':safe;el.appendChild(d);
+  while(el.childNodes.length>500) el.removeChild(el.firstChild); if(near) el.scrollTop=el.scrollHeight;
+}
+function resetCubes(){W.cubes=CUBES.map((c,i)=>({i,st:"mesa"}));W.placed={A:0,B:0};W.holding=-1}
+
+
+/* ---------- vista reconstruida del registro serie (firmware real) ---------- */
+/* El firmware no informa su posición: se reconstruye con las líneas «>> Paso», «Moviendo brazo en T s» y «Estado -> ...».
+   Las metas salen de la misma cinemática inversa y de las mismas coordenadas calibradas del firmware. */
+LIVE.mv=null;LIVE.pend=null;LIVE.dest="A";LIVE.hz=0;LIVE.sh=0;
+const SH={J1:{x:0,v:0,ie:0,P:0,I:0,D:0,u:0},J2:{x:0,v:0,ie:0,P:0,I:0,D:0,u:0},sat:0};
+function shadowStep(n){
+  const A=AXP[n],s=SH[n],kp=A.kp*cfg.kp,ki=A.ki*cfg.ki,kd=A.kd*cfg.kd;let u=0,sat=false;
+  for(let k=0;k<4;k++){
+    const r=W[n].ref*RAD;
+    if(!cfg.pid){s.x=r;s.v=0;s.ie=0;u=0;s.P=s.I=s.D=0;continue}
+    const e=r-s.x;u=kp*e+ki*(s.ie+e*DT)-kd*s.v;s.P=kp*e;s.I=ki*(s.ie+e*DT);s.D=-kd*s.v;
+    if(u>A.umax){u=A.umax;sat=true}else if(u<-A.umax){u=-A.umax;sat=true}else s.ie+=e*DT;
+    s.v+=(u-A.b*s.v)/A.J*DT;s.x+=s.v*DT;
+  }
+  s.u=u;if(sat)SH.sat++;
+}
+function liveMove(q1,q2,T){LIVE.mv={t0:performance.now(),T:Math.max(0.2,T)*1000,a1:W.J1.x/RAD,a2:W.J2.x/RAD,b1:q1,b2:q2}}
+function liveTick(now,dt){
+  W.t=(now-LIVE.t0)/1000;
+  const m=LIVE.mv;
+  if(m){
+    const u=Math.min(1,(now-m.t0)/m.T),k=0.5*(1-Math.cos(Math.PI*u));
+    const p1=m.a1+(m.b1-m.a1)*k,p2=m.a2+(m.b2-m.a2)*k;
+    W.J1.x=p1*RAD;W.J1.ref=p1;W.J2.x=p2*RAD;W.J2.ref=p2;W.J1.target=m.b1;W.J2.target=m.b2;
+    if(u>=1)LIVE.mv=null;
+  }
+  const dz=W.zTarget-W.zf;W.zf+=Math.sign(dz)*Math.min(Math.abs(dz),dt/1.0);
+  LIVE.sh+=dt;while(LIVE.sh>=CYC){LIVE.sh-=CYC;shadowStep("J1");shadowStep("J2")}
+  LIVE.hz+=dt;
+  if(LIVE.hz>=0.04){
+    LIVE.hz=0;
+    const h=W.hist;h.push({t:W.t,r1:W.J1.ref,p1:W.J1.x/RAD,u1:SH.J1.u/AXP.J1.umax,r2:W.J2.ref,p2:W.J2.x/RAD,u2:SH.J2.u/AXP.J2.umax,z:W.zf,zt:W.zTarget});
+    while(h.length&&h[0].t<W.t-12.5)h.shift();
+    LIVE.n++;if(LIVE.n%2===0)pushTrail();
+    if(rec.length<120000)rec.push(["reconstruido",W.t,W.J1.ref,W.J1.x/RAD,W.J2.ref,W.J2.x/RAD,(1-W.zTarget)*100,(1-W.zf)*100]);
+  }
+}
+function livePend(x,y){const r=ik(x,y);LIVE.pend=r?{q1:r.q1,q2:r.q2}:null}
+function fwStep(line){
+  let m=line.match(/^>> Paso (\d+)\/(\d+)(?: \| Caja (\d) -> ([AB]))? \| (.+)$/);
+  if(!m) return false;
+  const n=m[3]?+m[3]-1:-1,dest=m[4]||LIVE.dest,d=m[5];
+  W.run=true;W.done=false;LIVE.cube=(n>=0&&n<NC)?n:-1;if(m[4])LIVE.dest=dest;LIVE.pend=null;
+  let st=-1;
+  if(/Abrir pinza para soltar/.test(d)){st=10;W.grip=true;
+    if(n>=0&&W.cubes[n]){W.holding=-1;if(W.cubes[n].st!=="torre"){W.cubes[n].st="torre";W.placed[CUBES[n].tower]++}}}
+  else if(/^Abrir pinza/.test(d)){st=0;W.grip=true}
+  else if(/Ir hacia posicion/.test(d)){st=1;if(n>=0)livePend(CUBES[n].x,CUBES[n].y)}
+  else if(/Pausa/.test(d)){st=2}
+  else if(/^Bajar cremallera/.test(d)){st=W.holding>=0?9:3;W.zTarget=/corto|sobre caja inferior/.test(d)?0.5:1}
+  else if(/^Cerrar pinza/.test(d)){st=4;W.grip=false;if(n>=0&&W.cubes[n]){W.holding=n;W.cubes[n].st="agarrado"}}
+  else if(/^Subir cremallera/.test(d)){W.zTarget=0;st=/con la caja|\(apilado\)/.test(d)?5:(n>=0?11:-1)}
+  else if(/Girar muneca/.test(d)){st=6}
+  else if(/Llevar a destino|Llevar al mismo/.test(d)){st=7;const T=TOWP[dest];livePend(T.x,T.y)}
+  else if(/Regresar muneca/.test(d)){st=8}
+  else if(/Volver al centro/.test(d)){st=-1;LIVE.pend={q1:0,q2:0}}
+  else if(/Caja 4/.test(d)){st=-1}
+  LIVE.step=st;return true;
+}
+const FWEST=/Estado -> X=(-?[\d.]+) mm, Y=(-?[\d.]+) mm \| J1=(-?[\d.]+), J2=(-?[\d.]+) \| Pinza=(\d+) deg \[(\w+)\]/;
+function parseFw(line){
+  let m;
+  if(fwStep(line)) return true;
+  if(/INICIO SIMULACION/.test(line)){resetCubes();W.run=true;W.done=false;LIVE.step=-1;LIVE.cube=-1;W.zTarget=0;return true}
+  if(/Centrando en/.test(line)){LIVE.pend={q1:0,q2:0};return true}
+  if((m=line.match(/(?:Rampa quintica en|Moviendo brazo en) ([\d.]+) s/))){if(LIVE.pend){liveMove(LIVE.pend.q1,LIVE.pend.q2,+m[1]);LIVE.pend=null}return true}
+  if((m=line.match(FWEST))){
+    LIVE.mv=null;const a=+m[3],b=+m[4];
+    W.J1.x=a*RAD;W.J1.ref=a;W.J2.x=b*RAD;W.J2.ref=b;W.J1.target=a;W.J2.target=b;W.grip=m[6]==="ABIERTA";return true}
+  if(/SIMULACION COMPLETA OK|SECUENCIA COMPLETADA/.test(line)){W.run=false;W.done=/SIMULACION/.test(line);LIVE.step=-1;return true}
+  if(/Siguiente ->/.test(line)){W.run=false;return true}
+  if(/\[STOP\]|\[DETENIDO\]/.test(line)){W.run=false;LIVE.mv=null;LIVE.pend=null;return true}
+  if(/ERROR/.test(line)){LIVE.pend=null;return false}
+  return false;
+}
+
+/* ---------- Arduino por USB (Web Serial) ---------- */
+const GRAF=/refJ1:(-?[\d.]+),J1:(-?[\d.]+),refJ2:(-?[\d.]+),J2:(-?[\d.]+),refZ:(-?[\d.]+),Z:(-?[\d.]+)/;
+const CSVR=/^(\d+),(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)$/;
+function applySample(r1,j1,r2,j2,rz,z){
+  W.t=(performance.now()-LIVE.t0)/1000;
+  W.J1.ref=r1;W.J1.x=j1*RAD;W.J2.ref=r2;W.J2.x=j2*RAD;
+  W.zf=1-z/ZMAX;W.zTarget=1-rz/ZMAX;
+  const h=W.hist;h.push({t:W.t,r1,p1:j1,u1:0,r2,p2:j2,u2:0,z:W.zf,zt:W.zTarget});
+  while(h.length&&h[0].t<W.t-12.5)h.shift();
+  LIVE.n++;if(LIVE.n%3===0)pushTrail();
+  if(rec.length<120000)rec.push(["arduino",W.t,r1,j1,r2,j2,rz,z]);
+  LIVE.lastRx=performance.now();
+}
+function parseLog(line){
+  let m;
+  if(parseFw(line)) return;
+  if(/Apilar cubos: inicio/.test(line)){resetCubes();W.run=true;W.done=false;LIVE.step=-1;LIVE.cube=-1;return}
+  if((m=line.match(/--- Cubo (\d+) -> torre ([A-Z])/))){LIVE.cube=+m[1]-1;LIVE.step=-1;W.run=true;return}
+  if((m=line.match(/Paso \d+ (.+?): X=/))){
+    const nm=m[1];W.run=true;
+    LIVE.step=/torre/.test(nm)?(/Bajar/.test(nm)?5:4):/Sobre el cubo/.test(nm)?0:/Subir con cubo/.test(nm)?3:/^Bajar/.test(nm)?1:/^Subir/.test(nm)?7:LIVE.step;return}
+  if(!/Paso/.test(line)&&/Cerrar pinza/.test(line)){LIVE.step=2;if(LIVE.cube>=0&&W.cubes[LIVE.cube]){W.holding=LIVE.cube;W.cubes[LIVE.cube].st="agarrado"}return}
+  if(!/Paso/.test(line)&&/Abrir pinza/.test(line)){LIVE.step=6;W.holding=-1;return}
+  if((m=line.match(/Cubo (\d+) colocado/))){const i=+m[1]-1;LIVE.step=8;W.holding=-1;if(W.cubes[i]&&W.cubes[i].st!=="torre"){W.cubes[i].st="torre";W.placed[CUBES[i].tower]++}return}
+  if(/RESULTADO: OK/.test(line)||/=== Listo/.test(line)){W.run=false;W.done=true;return}
+  if(/RESULTADO: FALLO/.test(line)||/Detenido/.test(line)){W.run=false;return}
+}
+function feed(raw){
+  const line=String(raw).replace(/\r/g,"").trim();if(!line)return;
+  const g=line.match(GRAF);
+  if(g){applySample(+g[1],+g[2],+g[3],+g[4],+g[5],+g[6]);return}
+  if(LIVE.esc){
+    const c=line.match(CSVR);
+    if(c){LIVE.esc.rows.push({t:+c[1]/1000,ref:+c[2],pos:+c[3],u:+c[4]});return}
+    if(/^t_ms/.test(line))return;
+    if(/^FIN/.test(line)){ESC.ard=LIVE.esc.rows;LIVE.esc=null;logLine(line,"k");return}
+  }
+  LIVE.lastRx=performance.now();
+  parseLog(line);
+  logLine(line,/ERROR|FALLO/.test(line)?"w":(/colocado|RESULTADO: OK|OK/.test(line)?"k":""));
+}
+function send(cmd){
+  if(!LIVE.writer){return}
+  LIVE.writer.write(cmd+"\n").catch(e=>logLine("No se pudo enviar: "+e.message,"w"));
+  logLine("» "+cmd,"t");
+}
+async function connect(){
+  if(!("serial" in navigator)){logLine("Este navegador no tiene Web Serial. Abre la página en Chrome o Edge, en la laptop.","w");return}
+  try{
+    const port=await navigator.serial.requestPort();
+    await port.open({baudRate:115200});
+    LIVE.port=port;resetWorld();LIVE.on=true;LIVE.t0=performance.now();LIVE.lastRx=performance.now();lastNarr="";buildSteps();
+    const enc=new TextEncoderStream();LIVE.wDone=enc.readable.pipeTo(port.writable).catch(()=>{});LIVE.writer=enc.writable.getWriter();
+    logLine("Conectado a 115200 baudios. El firmware no envía datos continuos: la vista se reconstruye con las líneas del registro.","k");
+    setTimeout(()=>send("pos"),300);
+    readLoop(port);
+  }catch(e){logLine("No se pudo conectar: "+((e&&e.message)||e),"w")}
+}
+async function readLoop(port){
+  const dec=new TextDecoderStream();LIVE.rDone=port.readable.pipeTo(dec.writable).catch(()=>{});
+  const reader=dec.readable.getReader();LIVE.reader=reader;let buf="";
+  try{for(;;){const {value,done}=await reader.read();if(done)break;buf+=value;const parts=buf.split(/\r?\n/);buf=parts.pop();parts.forEach(feed);if(buf.length>4000)buf=""}}
+  catch(e){logLine("Lectura interrumpida: "+e.message,"w")}
+  cleanup();
+}
+function cleanup(){
+  if(!LIVE.on)return;
+  LIVE.on=false;LIVE.port=null;LIVE.writer=null;LIVE.reader=null;LIVE.esc=null;
+  resetWorld();buildSteps();lastNarr="";logLine("Desconectado del Arduino. Vuelve la simulación.","w");
+}
+async function disconnect(){
+  
+  try{await LIVE.reader.cancel()}catch(e){}
+  try{await LIVE.rDone}catch(e){}
+  try{await LIVE.writer.close()}catch(e){}
+  try{await LIVE.wDone}catch(e){}
+  try{await LIVE.port.close()}catch(e){}
+  cleanup();
+}
+if("serial" in navigator) navigator.serial.addEventListener("disconnect",()=>{if(LIVE.on)cleanup()});
+
+/* ---------- eventos ---------- */
+$("#bStart").onclick=()=>{
+  if(LIVE.on){resetCubes();LIVE.step=-1;send("go");return}
+  if(W.run&&W.paused){W.paused=false;log("Reanudado");return}
+  startSeq();
+};
+$("#bPause").onclick=()=>{if(LIVE.on){send("stop");return}if(W.run){W.paused=true;log("Pausa","w")}};
+$("#bStep").onclick=()=>{
+  if(LIVE.on){send("next");return}
+  if(W.done) return;
+  if(!W.run){startSeq();W.seq.hold=true;return}
+  if(W.paused){W.paused=false;advance();W.seq.hold=true}else W.seq.hold=true;
+};
+$("#bReset").onclick=()=>{if(LIVE.on){send("centrar");return}resetWorld();buildSteps();log("Reiniciado: brazo y Z en inicio","w")};
+$("#speed").onchange=e=>cfg.speed=+e.target.value;
+$("#tPid").onchange=e=>{cfg.pid=e.target.checked;log("PID "+(cfg.pid?"activado":"apagado: el modelo sigue la referencia"),"w")};
+$("#tRamp").onchange=e=>{cfg.ramp=e.target.checked;log("Rampa "+(cfg.ramp?"activada (30 °/s)":"apagada: la referencia salta a la meta"),"w")};
+function setG(k,v){cfg[k]=v;const m={kp:"gp",ki:"gi",kd:"gd"}[k];$("#"+m).value=v;$("#"+m+"o").textContent="×"+fm(v,1)}
+function sendGains(){}
+for(const [k,id] of [["kp","gp"],["ki","gi"],["kd","gd"]]){$("#"+id).oninput=e=>setG(k,+e.target.value);$("#"+id).onchange=sendGains}
+$("#pFw").onclick=()=>{setG("kp",1);setG("ki",1);setG("kd",1);cfg.ramp=true;$("#tRamp").checked=true;cfg.pid=true;$("#tPid").checked=true;log("Ganancias del modelo","w")};
+$("#pNoD").onclick=()=>{setG("kd",0);if(LIVE.on)sendGains();else log("Kd = 0: sin freno derivativo","w")};
+$("#pNoRamp").onclick=()=>{cfg.ramp=false;$("#tRamp").checked=false;log("Sin rampa: solo aplica a la simulación; el firmware siempre usa rampa en la secuencia","w")};
+function readXY(){return{x:+$("#mx").value,y:+$("#my").value}}
+function showIK(){
+  const {x,y}=readXY();$("#mxo").textContent=x+" mm";$("#myo").textContent=y+" mm";
+  const r=ik(x,y),e=$("#ik");
+  if(!r){const d=Math.hypot(x,y);e.className="ik bad";e.textContent="Fuera de alcance ("+fm(d,1)+" mm del eje J1). Debe estar entre 92,2 y 130 mm, con J1 y J2 dentro de ±90°.";return null}
+  e.className="ik";e.textContent="q1 = "+fm(r.q1,2)+"°   q2 = "+fm(r.q2,2)+"°   (codo "+r.elbow+")";return r;
+}
+$("#mx").oninput=showIK;$("#my").oninput=showIK;
+$("#bGo").onclick=()=>{const r=showIK();if(!r){log("Posición fuera de alcance, no se mueve","w");return}const {x,y}=readXY();log("Manual · IK ("+x+", "+y+") → q1 = "+fm(r.q1,2)+"°, q2 = "+fm(r.q2,2)+"°");setTarget("J1",r.q1);setTarget("J2",r.q2)};
+$("#bZup").onclick=()=>{W.zv=0;W.zTarget=0;if(LIVE.on){send("subir");return}log("Manual · subir Z")};$("#bZdn").onclick=()=>{W.zv=0;W.zTarget=1;if(LIVE.on){send("bajar");return}log("Manual · bajar Z")};
+$("#bGrip").onclick=()=>{if(LIVE.on){send(W.grip?"cerrar":"abrir");return}W.grip=!W.grip;log("Manual · pinza "+(W.grip?"abierta":"cerrada"))};
+
+/* escalón: en el robot pide confirmación porque mueve el brazo */
+let armed=null;
+document.querySelectorAll("[data-esc]").forEach(b=>{b.dataset.t=b.textContent;b.onclick=()=>{
+  const ax=b.dataset.esc;
+  if(LIVE.on){
+    if(armed!==ax){armed=ax;b.classList.add("armed");b.textContent="¿Seguro? Mueve el robot";setTimeout(()=>{if(armed===ax){armed=null;b.classList.remove("armed");b.textContent=b.dataset.t}},4000);return}
+    armed=null;b.classList.remove("armed");b.textContent=b.dataset.t;
+  }
+  runEsc(ax);
+}});
+$("#bEscClr").onclick=()=>{ESC.ard=null;ESC.sim=simEsc(ESC.ax)};
+
+
+/* pestañas */
+let TAB="robot";
+function setTab(t){
+  TAB=t;
+  document.querySelectorAll("[data-tab]").forEach(e=>e.classList.toggle("off",e.dataset.tab!==t));
+  document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.go===t)));
+}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setTab(b.dataset.go));
+setTab("robot");
+
+/* modo exposición, tema, atajos */
+function toggleShow(){const on=document.body.classList.toggle("show");if(on)setTab("robot");$("#bShow").textContent=on?"Salir de exposición":"Modo exposición"}
+$("#bShow").onclick=toggleShow;
+$("#bTheme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme: dark)").matches;r.dataset.theme=dark?"light":"dark"};
+document.addEventListener("keydown",e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test((e.target.tagName||""))||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==="e"||e.key==="E")toggleShow();
+  else if(e.key===" "){e.preventDefault();if(W.run&&!LIVE.on&&!W.paused)$("#bPause").click();else if(!$("#bStart").disabled)$("#bStart").click()}
+});
+
+/* conexión, exportar (solo versión local) */
+$("#bConn").onclick=()=>{LIVE.on?disconnect():connect()};
+$("#bSend").onclick=()=>{const c=$("#cmd").value.trim();if(c){send(c);$("#cmd").value=""}};
+$("#cmd").onkeydown=e=>{if(e.key==="Enter")$("#bSend").click()};
+function saveBlob(name,text,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+$("#bExp").onclick=()=>{
+  const head="fuente,t_s,ref_J1_deg,J1_deg,ref_J2_deg,J2_deg,ref_Z,Z_mm\n";
+  saveBlob("scara_telemetria.csv",head+rec.map(r=>r.map((v,i)=>i<1?v:(+v).toFixed(3)).join(",")).join("\n"),"text/csv");
+};
+$("#bSaveLog").onclick=()=>saveBlob("scara_monitor_serie.txt",$("#log").innerText,"text/plain");
+
+if(LOCAL) document.body.classList.add("local");
+resetWorld();buildView();buildTele();buildSteps();showIK();
+log("Panel listo. La simulación sigue la secuencia y los tiempos de tu código; el PID de J1 y J2 corre sobre el modelo.","k");
+log(LOCAL?"Pulsa «Iniciar simulación», o «Conectar Arduino» para ver el robot real.":"Pulsa «Iniciar simulación» para apilar los 3 cubos.");
+requestAnimationFrame(frame);
+window.__W=W;window.__cycle=cycle;window.__start=startSeq;window.__cfg=cfg;window.__feed=feed;window.__LIVE=LIVE;window.__ESC=ESC;window.__runEsc=runEsc;
+
+</script>
+
+</body></html>

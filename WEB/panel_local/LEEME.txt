@@ -1,0 +1,19 @@
+PANEL MINI SCARA - VERSION LOCAL
+
+1) Cierra el Monitor Serie del Arduino IDE (solo un programa puede usar el puerto).
+2) Doble clic en iniciar_panel.bat (Windows) o ejecuta iniciar_panel.sh. Se abre en Chrome o Edge.
+3) Pulsa "Conectar Arduino" y elige el puerto (115200 baudios).
+
+Con tu codigo (comandos go, next, stop, centrar, abrir, cerrar, subir, bajar):
+- Iniciar = "go", Parar = "stop", Siguiente paso = "next", Centrar = "centrar".
+- Prueba manual: Subir Z = "subir", Bajar Z = "bajar", Pinza = "abrir" / "cerrar".
+- El firmware no envia datos continuos. El panel RECONSTRUYE el brazo con las lineas
+  ">> Paso", "Moviendo brazo en T s" y "Estado -> ...", usando las mismas coordenadas e IK del codigo.
+  La altura de Z es una estimacion por tiempo. No son mediciones del robot.
+- Tu firmware no incluye PID: la pestana PID sigue disponible y corre el PID sobre el modelo, siguiendo la trayectoria reconstruida. No se envia nada al robot.
+- La simulacion (sin Arduino) usa la misma secuencia, coordenadas y tiempos de tu codigo (unos 170 s a velocidad 1x; hay 5x, 10x, 20x y 50x).
+
+Si el texto del registro cambia (otros mensajes), el resaltado de pasos puede no avanzar.
+Sin conexion el panel funciona como simulacion.
+
+Codigo de referencia: version "Ajustes cajas 2, 3 y 4": se apilan 3 cajas (C1 y C2 en A, C3 en B); la caja 4 se omite por estar fuera de alcance.
