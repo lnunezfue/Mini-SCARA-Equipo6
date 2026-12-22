@@ -6,7 +6,11 @@ Proyecto final del curso de Robótica / Dinámica – **Equipo 6**.
 **Universidad Nacional Jorge Basadre Grohmann (UNJBG), Tacna**
 Escuela Profesional de Ingeniería en Informática y Sistemas · Docente: Ing. Reynaldo Alfonte Zapana
 
-**Integrantes:** Sebastian Tomas Linares Liendo · Luis Sebastian Nuñez Fuentes · Hayner Rivero Flores · Reynaldo Vilca Zurita
+Participantes del presente proyecto:
+- Sebastian Tomás Linares Liendo 2022-119010
+- Luis Sebastián Núñez Fuentes 2022-119035
+- Hayner Joshua Rivero Flores 2022-119092
+- Reynaldo Vilca Zurita 2022-119099
 
 ## Video de funcionamiento (5 min)
 
